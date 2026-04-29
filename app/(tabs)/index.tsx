@@ -1,98 +1,83 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { CameraCapturedPicture, CameraView, useCameraPermissions } from 'expo-camera';
+import * as MediaLibrary from 'expo-media-library';
+import { useRef, useState } from 'react';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function App() {
+   const [permission, requestPermission] = useCameraPermissions();
+   const [photo, setPhoto] = useState<CameraCapturedPicture | null>(null);
+   const cameraRef = useRef<CameraView>(null);
 
-export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+   if (!permission) return <View />;
+   if (!permission.granted) {
+      return (
+         <View style={styles.container}>
+            <Text style={{ textAlign: 'center' }}>We need your permission to show the camera</Text>
+            <TouchableOpacity onPress={requestPermission} style={styles.button}>
+               <Text style={{ textAlign: 'center' }}>Grant Permission</Text>
+            </TouchableOpacity>
+         </View>
+      )
+   };
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
-  );
+   const takePicture = async () => {
+      if (cameraRef.current) {
+         const options = { quality: 1, base64: true, exif: false };
+         const newPhoto = await cameraRef.current.takePictureAsync(options);
+         setPhoto(newPhoto);
+      }
+   };
+
+   if (photo) {
+      return (
+         <View style={styles.container}>
+            <Image source={{ uri: photo.uri }} style={styles.preview} />
+            <View style={styles.buttonContainer}>
+               <TouchableOpacity onPress={() => setPhoto(null)} style={styles.button}>
+                  <Text>Retake</Text>
+               </TouchableOpacity>
+               <TouchableOpacity onPress={() => MediaLibrary.saveToLibraryAsync(photo.uri)} style={styles.button}>
+                  <Text>Save</Text>
+               </TouchableOpacity>
+            </View>
+         </View>
+      );
+   }
+
+   return (
+      <View style={styles.container}>
+         <CameraView ref={cameraRef} style={styles.camera}>
+            <View style={styles.buttonContainer}>
+               <TouchableOpacity style={styles.captureButton} onPress={takePicture} />
+            </View>
+         </CameraView>
+      </View>
+   )
+
+
+
 }
 
+
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+   container: { flex: 1, justifyContent: 'center' },
+   camera: { flex: 1 },
+   buttonContainer: {
+      flex: 1,
+      flexDirection: 'row',
+      backgroundColor: 'transparent',
+      margin: 64,
+      justifyContent: 'center',
+      alignItems: 'flex-end',
+   },
+   captureButton: {
+      width: 70,
+      height: 70,
+      borderRadius: 35,
+      backgroundColor: 'white',
+      borderWidth: 5,
+      borderColor: '#ccc',
+   },
+   preview: { flex: 1 },
+   button: { padding: 20, backgroundColor: 'white', margin: 10, borderRadius: 5 }
 });
